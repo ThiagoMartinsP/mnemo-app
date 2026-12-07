@@ -28,7 +28,7 @@ public class Sessao {
     @Column(name="dia", nullable = false)
     private LocalDate dia;
 
-    @Column(name="avaliacao", nullable = true)
+    @Column(name="avaliacao", nullable = false)
     private double avaliacao;
 
     @Column(name="duracao", nullable = true)
