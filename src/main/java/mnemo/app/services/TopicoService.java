@@ -42,7 +42,6 @@ public class TopicoService {
             t.setNome(topico.getNome());
             t.setMateria(topico.getMateria());
             t.setDificuldade(topico.getDificuldade());
-            t.setNivel(topico.getNivel());
             t.setUltimaVezVisto(topico.getUltimaVezVisto());
 
             return topicoRepository.save(t);
