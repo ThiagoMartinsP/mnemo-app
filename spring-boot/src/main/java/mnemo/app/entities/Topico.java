@@ -17,12 +17,15 @@ public class Topico {
     @Column(name = "name", nullable = false)
     private String nome;
 
-    @Column(name="ultima_vez_visto")
+    @Column(name="ultima_vez_visto", nullable = false)
     @JsonProperty("ultima_vez_visto")
     @JsonFormat(pattern="dd/MM/yyyy")
     private LocalDate ultimaVezVisto;
 
+    @Column(name="nivel", nullable = true)
     private int nivel;
+
+    @Column(name="dificuldade", nullable = true)
     private double dificuldade;
 
     @ManyToOne
@@ -32,7 +35,6 @@ public class Topico {
     public Topico() {}
 
     public Topico(String nome,
-                  LocalDate dataProva,
                   int nivel,
                   double dificuldade,
                   Materia materia) {

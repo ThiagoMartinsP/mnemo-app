@@ -3,11 +3,11 @@ package mnemo.app.services;
 import jakarta.transaction.Transactional;
 import mnemo.app.entities.Materia;
 import mnemo.app.repository.MateriaRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Optional;
 
 @Service
 public class MateriaService {
@@ -26,13 +26,21 @@ public class MateriaService {
         return repository.findAll();
     }
 
-    public Materia buscarPorId(Long id) {
-        return repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Matéria " + id + " não encontrada"));
-    }
+    public Optional<Materia> buscarPorId(Long id) { return repository.findById(id); }
 
-    public Materia atualizar(Long id, Materia materiaAtualizada) {
-        materiaAtualizada.setId(id);
-        return repository.save(materiaAtualizada);
+    @Transactional
+    public Materia editar(Materia materia, Long id) {
+        Optional<Materia> materiaBuscada = this.buscarPorId(id);
+
+        if (materiaBuscada.isPresent()) {
+            Materia m = materiaBuscada.get();
+
+            m.setNome(materia.getNome());
+            m.setDataProva(materia.getDataProva());
+
+            return repository.save(m);
+        }
+
+        throw new NoSuchElementException("Não existe matéria com id " + id);
     }
 }

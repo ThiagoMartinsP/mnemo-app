@@ -16,7 +16,7 @@ public class Materia {
     @Column(name = "nome", nullable = false)
     private String nome;
 
-    @Column(name = "data_prova")
+    @Column(name = "data_prova", nullable = true)
     @JsonProperty("data_prova")
     @JsonFormat(pattern = "dd/MM/yyyy")
     private LocalDate dataProva;

@@ -26,6 +26,8 @@
   td.num { font-variant-numeric:tabular-nums; }
   #log { font:12px/1.4 ui-monospace, monospace; max-height:220px; overflow:auto; white-space:pre-wrap; margin:0; }
   .err { color:var(--err); } .ok { color:var(--ok); }
+  #plano { white-space:pre-wrap; margin:0; }
+  button:disabled { opacity:.6; cursor:wait; }
 </style>
 </head>
 <body>
@@ -69,6 +71,14 @@
       <thead><tr><th>#</th><th>Tópico</th><th>Matéria</th><th>Prova</th><th>Última vez</th><th>Nível</th><th>Dif.</th><th>Score</th></tr></thead>
       <tbody id="tbRanking"></tbody>
     </table>
+  </section>
+
+  <section class="wide">
+    <div class="row" style="margin-bottom:12px">
+      <h2 style="margin:0; margin-right:auto">Assistente</h2>
+      <button id="btnPlano">Explicar ranking</button>
+    </div>
+    <p id="plano">Clique em "Explicar ranking" para gerar a explicação da data selecionada.</p>
   </section>
 
   <section>
@@ -154,6 +164,25 @@
     }).join('');
   }
 
+  // Chamada ao LLM: lenta e paga, por isso só roda sob demanda (fora do refreshAll)
+  async function loadPlano() {
+    const btn = $('#btnPlano');
+    const saida = $('#plano');
+    const date = $('#rankingDate').value; // mesma data da tabela de ranking
+
+    btn.disabled = true; // evita duas chamadas simultâneas em clique duplo
+    saida.textContent = 'Gerando explicação…';
+
+    try {
+      const texto = await api('GET', '/assistente/plano' + (date ? `?date=${date}` : ''));
+      saida.textContent = texto; // textContent: saída do LLM é texto não confiável, nunca innerHTML
+    } catch (e) {
+      saida.textContent = 'Não foi possível gerar a explicação agora. Veja o log de requisições.';
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   async function refreshAll() {
     try {
       await loadMaterias();
@@ -193,6 +222,7 @@
   });
   $('#btnRefresh').addEventListener('click', refreshAll);
   $('#btnRanking').addEventListener('click', () => loadRanking().catch(() => {}));
+  $('#btnPlano').addEventListener('click', loadPlano);
 
   $('#rankingDate').value = todayIso();
   $('#formTopico input[name=ultima_vez_visto]').value = todayIso();
