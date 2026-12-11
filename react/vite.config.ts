@@ -12,7 +12,7 @@ export default defineConfig({
       // (path + query). Uma chave simples como '/topico' casaria por PREFIXO
       // e também mandaria '/topicos' (rota do front) para o Spring.
       // Por isso o padrão exige que o recurso termine ali, ou em '?' ou '/'.
-      '^/(materia|topico|ranking)([/?].*)?$': BACKEND,
+      '^/(materia|topico|ranking|assistente)([/?].*)?$': BACKEND,
       '^/test/': BACKEND,
     },
   },

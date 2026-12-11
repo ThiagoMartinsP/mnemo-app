@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router'
+import { PlanoAssistente } from '../features/assistente/PlanoAssistente'
 import { RankingList } from '../features/ranking/RankingList'
 import { hojeIso } from '../shared/lib/datas'
 import { Field } from '../shared/ui/Field'
@@ -22,6 +23,8 @@ export function HojePage() {
           <input id="data-ranking" type="date" value={data} onChange={(e) => mudarData(e.target.value)} />
         </Field>
       </div>
+      {/* O assistente explica o #1 e o #2, por isso fica acima da lista. */}
+      <PlanoAssistente data={data} />
       <RankingList data={data} />
     </section>
   )

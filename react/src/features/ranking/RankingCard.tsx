@@ -1,4 +1,4 @@
-import { brParaIso, diasEntre, type DataIso } from '../../shared/lib/datas'
+import { brParaIso, diasEntre, type DataBr, type DataIso } from '../../shared/lib/datas'
 import { Card } from '../../shared/ui/Card'
 import { Chip } from '../../shared/ui/Chip'
 import { NivelChip } from '../../shared/ui/NivelChip'
@@ -18,10 +18,19 @@ function rotuloProva(dias: number): string {
   return `PROVA ${dias}d`
 }
 
+/** Mesmo vocabulário do assistente ("visto há X dias"), para dar para conferir a explicação. */
+function rotuloVisto(dias: number, dataBr: DataBr): string {
+  // Negativo: a data de referência escolhida é anterior à última revisão.
+  if (dias < 0) return `visto em ${dataBr}`
+  if (dias === 0) return 'visto hoje'
+  return `visto há ${dias} ${dias === 1 ? 'dia' : 'dias'}`
+}
+
 export function RankingCard({ item, posicao, dataReferencia }: RankingCardProps) {
   const { topico, score } = item
   const { materia } = topico
   const diasProva = materia.data_prova ? diasEntre(dataReferencia, brParaIso(materia.data_prova)) : null
+  const diasVisto = diasEntre(brParaIso(topico.ultima_vez_visto), dataReferencia)
 
   return (
     <Card className="ranking-card">
@@ -38,6 +47,13 @@ export function RankingCard({ item, posicao, dataReferencia }: RankingCardProps)
               </Chip>
             )}
           </div>
+          <p className="ranking-card__detalhes">
+            <span title={`Última vez visto em ${topico.ultima_vez_visto}`}>
+              {rotuloVisto(diasVisto, topico.ultima_vez_visto)}
+            </span>
+            {' · '}
+            <span>dificuldade {topico.dificuldade.toFixed(2)}</span>
+          </p>
         </div>
         <div className="ranking-card__score">
           {score.toFixed(2)}

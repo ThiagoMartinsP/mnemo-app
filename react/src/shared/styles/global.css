@@ -126,6 +126,7 @@ input, select, button { font: inherit; color: inherit; }
 .ranking-card__info { min-width: 0; }
 .ranking-card__nome { font: 700 21px/1.15 var(--fonte-texto); }
 .ranking-card__chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--esp-2); }
+.ranking-card__detalhes { margin: var(--esp-2) 0 0; font: 400 13px/1.4 var(--fonte-mono); color: var(--cor-texto-suave); }
 .ranking-card__score { margin-left: auto; text-align: right; font: 800 32px/1 var(--fonte-mono); font-variant-numeric: tabular-nums; }
 .ranking-card__score small { display: block; margin-top: 4px; font-size: 10px; letter-spacing: 0.12em; }
 @media (max-width: 520px) {
@@ -149,3 +150,17 @@ input, select, button { font: inherit; color: inherit; }
 .avaliacao__btn--esqueci { background: var(--nivel-0); }
 /* Desativado: cores mantidas (o layout final fica visível), mas lavadas e sem sombra. */
 .avaliacao__btn:disabled { cursor: not-allowed; opacity: 0.45; box-shadow: none; }
+
+/* ---------- Assistente ---------- */
+.assistente { margin-bottom: var(--esp-5); }
+.assistente__topo {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--esp-3);
+  padding: var(--esp-4) 18px;
+  border-bottom: var(--borda); background: var(--creme);
+}
+.assistente__corpo { padding: var(--esp-4) 18px; }
+.assistente__corpo p { margin: 0; }
+/* pre-wrap: o HTML junta quebras de linha em um espaço; o texto do LLM vem com \n entre os tópicos. */
+.assistente__texto { white-space: pre-wrap; }
+.assistente__dica { color: var(--cor-texto-suave); }
+.assistente__erro { color: var(--erro); font-weight: 700; }
