@@ -5,48 +5,99 @@
 
 ## O que é
 
-Backend de um planejador de estudos com repetição espaçada. O usuário cadastra **matérias**
+Planejador de estudos com repetição espaçada. O usuário cadastra **matérias**
 (com data de prova opcional) e **tópicos**; o sistema calcula um **score** por tópico e gera
 um ranking do que estudar hoje. Unidade de estudo = bloco de 45+ min, não flashcard.
+Um **assistente (LLM)** explica em linguagem natural por que os primeiros do ranking estão no topo.
 
 Escopo do roadmap: Parte 1 = núcleo do algoritmo (spec fechada), Parte 2 = API/banco
-(em andamento), Parte 3 = front-end (só scaffold + console de testes; ver "Fatias").
+(em andamento), Parte 3 = front-end React (em andamento; ver "Fatias").
 
 ## Stack
 
-- Java 21, Spring Boot **4.0.8** (starters `webmvc`, `data-jpa`, `validation`, `h2console`)
-- H2 (runtime) — sem configuração de datasource em `application.properties`, ou seja,
-  banco **em memória**: os dados somem a cada restart. Use `POST /test/seedDataBase` para popular.
-- Maven wrapper (rodar de dentro de `spring-boot/`): `./mvnw spring-boot:run` · `./mvnw test` (no Windows: `mvnw.cmd`)
-- Repositório: https://github.com/ThiagoMartinsP/mnemo-app — branch `main`. **Monorepo**: `spring-boot/` (back-end) e `react/` (front-end)
-- Front-end (`react/`): scaffold padrão do Vite 8 + React 19 + TypeScript (lint com `oxlint`),
-  ainda sem telas. `npm run dev` sobe na porta 5173; o back-end roda na 8080, então chamar a API
-  vai exigir CORS no Spring ou `server.proxy` no `vite.config.ts`.
-- Console de testes provisório: `spring-boot/src/main/resources/static/index.html` (HTML puro,
-  servido pelo próprio Spring em `http://localhost:8080/`, mesma origem → sem CORS).
+- Repositório: https://github.com/ThiagoMartinsP/mnemo-app — branch `main`.
+  **Monorepo**: `spring-boot/` (back-end) e `react/` (front-end).
+- **Back-end**: Java 21, Spring Boot **4.0.8** (starters `webmvc`, `data-jpa`, `validation`,
+  `h2console`) + SDK `com.google.genai:google-genai` 2.6.0 (Gemini).
+  Maven wrapper, rodando de dentro de `spring-boot/`: `./mvnw spring-boot:run` · `./mvnw test`
+  (no Windows: `mvnw.cmd`). Sobe na porta 8080.
+- **Variável de ambiente obrigatória `GOOGLE_API_KEY`**: `application.properties` tem
+  `gemini.api-key=${GOOGLE_API_KEY}`. Sem ela o placeholder não resolve e o contexto do Spring
+  não sobe (nem a aplicação, nem o teste `contextLoads`). Modelo: `gemini.model=gemini-3.5-flash-lite`.
+- **Front-end** (`react/`): Vite 8 + React 19 + TypeScript 7, React Router 8, TanStack Query 5,
+  lint com `oxlint`. `npm run dev` sobe na porta 5173.
+- **Console de testes provisório**: `spring-boot/src/main/resources/static/index.html` (HTML puro,
+  servido pelo próprio Spring em `http://localhost:8080/`, mesma origem → sem CORS). Cobre
+  GET/POST de matéria e tópico, ranking, assistente e seed.
 
-## Estrutura (`spring-boot/src/main/java/mnemo/app`)
+### Banco de dados
+
+```properties
+spring.datasource.url=jdbc:h2:file:./data/mnemo
+spring.datasource.username=sa
+spring.jpa.hibernate.ddl-auto=update
+```
+
+- H2 embarcado em **modo arquivo**: os dados **persistem entre restarts** em `data/mnemo.mv.db`.
+- O caminho `./data` é relativo ao diretório de trabalho da JVM. Rodando de `spring-boot/`, o
+  arquivo é `spring-boot/data/mnemo.mv.db`. Rodar de outra pasta (ex.: IDE com a raiz como
+  working dir) cria **outro banco, vazio**. Existe um `data/mnemo.mv.db` antigo na raiz do repo
+  que veio disso. `data/` está no `.gitignore`.
+- `ddl-auto=update`: ao subir, o Hibernate cria tabelas/colunas que faltam e nunca apaga dados.
+  Também nunca remove colunas nem muda tipos: renomear um campo deixa a coluna antiga na tabela.
+- Não há seed automático (sem `data.sql` nem `CommandLineRunner`). Para popular, chame
+  `POST /test/seedDataBase`: ele é **idempotente** e não faz nada se já existir algum tópico.
+- Para zerar: parar a aplicação e apagar `spring-boot/data/mnemo.mv.db`.
+
+### Comunicação front ↔ back
+
+- Em dev o front usa URLs relativas e o **proxy do Vite** (`react/vite.config.ts`) encaminha
+  para `localhost:8080`, por isso não há CORS. As regras são regex:
+  `^/(materia|topico|ranking|assistente)([/?].*)?$` e `^/test/`. A regex existe para que rotas
+  do front como `/topicos` não sejam mandadas ao Spring.
+- **`/sessao` ainda não está no proxy**: incluir quando o front passar a chamar esse endpoint.
+- Cliente HTTP: `react/src/shared/api/client.ts` (wrapper de `fetch`; status fora de 2xx vira
+  `ApiError`; formato `'texto'` para o endpoint `text/plain` do assistente, com `Accept`
+  correspondente para evitar 406).
+- Datas no front: `react/src/shared/lib/datas.ts` é o ponto único de conversão
+  ISO (`YYYY-MM-DD`) ↔ BR (`dd/MM/yyyy`), sem passar por `new Date(iso)` (bug de fuso).
+
+## Estrutura do back-end (`spring-boot/src/main/java/mnemo/app`)
 
 | Camada | Arquivo | Papel |
 |---|---|---|
-| entities | `Materia` | `id`, `nome`, `dataProva` (a prova vive na matéria, §1), `@OneToMany topicos` |
-| entities | `Topico` | `id`, `nome`, `ultimaVezVisto`, `nivel`, `dificuldade`, `@ManyToOne materia` (obrigatória) |
-| entities | `Sessao` | `id`, `dia`, `avaliacao` (`double`), `duracao` (`LocalTime`), `@OneToOne topico` — esboço, sem construtor/getters/setters |
+| entities | `Materia` | `id`, `nome` (not null), `dataProva` (nullable; a prova vive na matéria, §1), `@OneToMany topicos` (sem getter → não sai no JSON) |
+| entities | `Topico` | `id`, `nome` (coluna `name`), `ultimaVezVisto` (not null), `nivel`, `dificuldade`, `@ManyToOne materia` (not null) |
+| entities | `Sessao` | `id`, `dia` (not null), `avaliacao` (`double` ∈ [0, 1], usada direto como alvo da EMA), `duracao` (`LocalTime`, nullable), `@ManyToOne topico` (`topico_id`) |
 | dto | `TopicoPontuado` | `record (Topico topico, double score)` — item do ranking |
 | repository | `MateriaRepository`, `TopicoRepository`, `SessaoRepository` | `JpaRepository` puros |
 | services | `CalculadoraDeScore` | classe estática final com a fórmula do score (§5) |
+| services | `CalculadoraDeDificuldade` | classe estática final, EMA `α = 0.12` (§5.2); lança `IllegalArgumentException` para valores fora de [0, 1] ou `NaN` |
 | services | `RankingService` | carrega todos os tópicos, pontua e ordena desc |
-| services | `MateriaService`, `TopicoService` | CRUD mínimo (criar/listar) |
-| services | `TestsService` | seed de dados provisório (4 matérias, 10 tópicos com cenários da spec) |
-| controller | `MateriaController` | `POST /materia`, `GET /materia` |
-| controller | `TopicoController` | `POST /topico`, `GET /topico` |
+| services | `MateriaService` | criar, listar, buscarPorId, editar |
+| services | `TopicoService` | criar, listar, buscarPorId, editar (valida a matéria; **não altera `nivel`**, de propósito) |
+| services | `SessaoService` | criar (atualiza `dificuldade` do tópico via EMA e salva a sessão), listarTodas, buscarPorId, editar (valida o tópico) |
+| services | `AssistenteGeminiService` | pega os 2 primeiros do ranking, monta um texto com os números de cada um e envia ao Gemini com uma *system instruction* fixa; falha na chamada → 503 |
+| services | `TestsService` | seed provisório e idempotente (4 matérias, 10 tópicos com cenários da spec) |
+| controller | `MateriaController` | `POST /materia`, `GET /materia`, `PUT /materia/{id}` |
+| controller | `TopicoController` | `POST /topico`, `GET /topico`, `PUT /topico/{id}` |
+| controller | `SessaoController` | `POST /sessao`, `GET /sessao`, `PUT /sessao/{id}` |
 | controller | `RankingController` | `GET /ranking?date=YYYY-MM-DD` (padrão: hoje) |
+| controller | `AssistenteController` | `GET /assistente/plano?date=YYYY-MM-DD` → `text/plain` (padrão: hoje) |
 | controller | `TestsController` | `POST /test/seedDataBase` (provisório) |
+
+Testes (`spring-boot/src/test/java/mnemo/app`): `AppApplicationTests` (`contextLoads`, exige
+`GOOGLE_API_KEY`), `CalculadoraDeDificuldadeTests` (10 casos: intervalo, direção, `NaN`),
+`SessaoServiceTests` (1 caso com Mockito: criar sessão aplica a EMA no tópico).
 
 Convenções de código:
 - Injeção via construtor (sem `@Autowired`), nomes de domínio em português.
-- JSON: datas no formato `dd/MM/yyyy`; campos compostos em snake_case via `@JsonProperty`
-  (`data_prova`, `ultima_vez_visto`). O query param `date` do ranking é ISO (`YYYY-MM-DD`).
+- Erros: o service lança `NoSuchElementException` (→ controller devolve 404) ou
+  `IllegalArgumentException` (→ 400), convertidas em `ResponseStatusException` com try/catch em
+  cada controller. Não há `@RestControllerAdvice`.
+- JSON: datas de `Materia` e `Topico` no formato `dd/MM/yyyy`; campos compostos em snake_case via
+  `@JsonProperty` (`data_prova`, `ultima_vez_visto`). Query params `date` são ISO (`YYYY-MM-DD`).
+  `Sessao.dia` não tem `@JsonFormat`, então trafega em ISO.
 - Commits em português no estilo Conventional Commits (`feat:`, `refactor:`, `test:`).
 
 Exemplo de payloads:
@@ -54,7 +105,22 @@ Exemplo de payloads:
 POST /materia  { "nome": "Cálculo 3", "data_prova": "20/10/2026" }
 POST /topico   { "nome": "Integrais de linha", "ultima_vez_visto": "24/09/2026",
                  "nivel": 0, "dificuldade": 0.5, "materia": { "id": 1 } }
+POST /sessao   { "dia": "2026-12-11", "avaliacao": 1.0, "duracao": "00:45:00",
+                 "topico": { "id": 1 } }
 ```
+
+## Estrutura do front-end (`react/src`)
+
+| Pasta | Conteúdo |
+|---|---|
+| `app/` | `main.tsx`, `providers.tsx` (`QueryClient`: `staleTime` 30 s, `retry` 1; Devtools em dev), `router.tsx`, `App.tsx` (layout com nav e botão de seed só em dev) |
+| `pages/` | `HojePage` (ranking + assistente; data na URL `?data=AAAA-MM-DD`), `MateriasPage`, `TopicosPage` |
+| `features/<domínio>/` | `api.ts` (chamadas HTTP), `queries.ts` (hooks do TanStack Query), componentes e `types.ts`. Domínios: `materias`, `topicos`, `ranking`, `assistente`, `seed` |
+| `shared/` | `api/` (client + erros), `lib/datas.ts`, `ui/` (Button, Card, Chip, Field, Estados, Logo, NivelChip), `styles/` (tokens + global) |
+
+- O assistente usa `useMutation` mesmo sendo GET: a chamada ao LLM é lenta e paga, então só roda
+  no clique, e nunca ao montar, focar a aba ou trocar a data.
+- A saída do LLM é renderizada como nó de texto (nunca `dangerouslySetInnerHTML`).
 
 ## O algoritmo em uma tela (detalhes: SPECS.md §5)
 
@@ -86,37 +152,53 @@ estudar e avaliar → planejar o dia. Nenhuma está completa de ponta a ponta.
 
 | # | Fatia | Estado |
 |---|---|---|
-| 1 | Cadastro de matérias e tópicos | **Parcial** — criar/listar funcionam; falta editar/excluir, `@Valid` e defaults no `POST /topico` |
-| 2 | Ranking do dia (score, §5) | **Funciona com bugs** — ver divergências abaixo (prova nula, `12f`, clamp de `nivel`, teste §5.4) |
-| 3 | Avaliação pós-sessão (§2, §5.2) | **Só esboço** — entidade `Sessao` + repositório; sem service/endpoint. Sem ela `nivel` e `dificuldade` nunca mudam |
+| 1 | Cadastro de matérias e tópicos | **Parcial** — back: criar/listar/editar (`PUT`); falta excluir, `@Valid` e defaults no `POST /topico`. Front: telas listam e criam, sem edição |
+| 2 | Ranking do dia (score, §5) | **Funciona com bugs** — ver divergências abaixo (prova nula, `12f`, clamp de `nivel`, teste §5.4). Front: tela Hoje com seletor de data |
+| 3 | Avaliação pós-sessão (§2, §5.2) | **Parcial** — `POST /sessao` registra a sessão e atualiza `dificuldade` via EMA. Falta a escada de `nivel` (§2.3) e atualizar `ultimaVezVisto`, então o ranking não reage à sessão. Front: botões de avaliação existem, mas desabilitados |
 | 4 | Alocação diária por horas livres (§4.7) | **Não iniciada** — depende da decisão sobre trava por tópico (§6.1) |
-| 5 | Front-end | Console HTML de testes em `static/`; `react/` só com scaffold do Vite |
+| 5 | Assistente (LLM) | **Funciona** — `GET /assistente/plano` explica os 2 primeiros do ranking; card "Assistente" na tela Hoje. Fora da SPECS |
 
 ## Estado atual — pendências e divergências conhecidas
 
 Divergências entre código e spec (checar antes de mexer no score):
-- `CalculadoraDeScore.calculate` já lê `topic.getMateria().getDataProva()`, mas **falta o guard
+- `CalculadoraDeScore.calculate` lê `topic.getMateria().getDataProva()`, mas **falta o guard
   de `null`** → `h = 1` (§5.6): matéria sem prova faz `ChronoUnit.DAYS.between(today, null)`
-  lançar NPE e derruba o `GET /ranking` inteiro. O seed não expõe isso (todas as matérias têm prova).
+  lançar NPE e derruba o `GET /ranking` inteiro (e o `/assistente/plano`, que usa o ranking).
+  O seed não expõe isso (todas as matérias têm prova).
 - Usa literais `12f` em `calculateExamPressure` (spec pede `double`).
 - `INTERVALOS[level]` não tem clamp de `nivel` — `nivel > 4` lança `ArrayIndexOutOfBounds`.
-- `POST /topico` não aplica defaults: sem `ultima_vez_visto` o ranking dá NPE; sem
-  `dificuldade` ela fica `0.0` em vez de `0.5` (§4.3, §5.1).
-- Construtor `Topico(String, LocalDate dataProva, ...)` tem parâmetro `dataProva` não usado
-  e chama `LocalDate.now()` internamente.
+  O `PUT /topico` não altera mais o nível, mas o `POST /topico` aceita qualquer valor.
+- `POST /topico` não aplica defaults: sem `ultima_vez_visto` o insert viola o `NOT NULL` da coluna
+  (500); sem `dificuldade` ela fica `0.0` em vez de `0.5` (§4.3, §5.1).
+- `SessaoService.criar` só aplica a EMA: não mexe em `nivel` (§2.3) nem em `ultimaVezVisto`.
+- `SessaoService.editar` não recalcula a `dificuldade` quando a avaliação muda.
+- Construtor `Topico(nome, nivel, dificuldade, materia)` chama `LocalDate.now()` internamente.
+
+Outras pendências de código:
 - `Topico.nome` mapeia para a coluna `name` (as demais colunas estão em português).
+- `Topico.nivel`/`dificuldade` são primitivos (`int`/`double`) com `nullable = true`: nunca
+  serão `null`, o atributo não tem efeito.
+- `Sessao.avaliacao` é `double`, mas a escala tem 3 valores discretos (§2.1) — um `enum`
+  encaixa melhor. `Sessao.topico` não tem `nullable = false`. `Sessao.dia` em ISO destoa do
+  `dd/MM/yyyy` usado nas outras entidades.
+- Corpo sem o objeto aninhado (`topico` no `POST`/`PUT /sessao`, `materia` no `PUT /topico`) faz
+  `getTopico().getId()` / `getMateria().getId()` lançar NPE → 500 em vez de 400.
 - `TestsController` tem import não usado `org.aspectj.weaver.ast.Test`.
-- `Sessao`: `@OneToOne` com `Topico` está errado (um tópico tem várias sessões → `@ManyToOne`);
-  `avaliacao` é `double`, mas a escala tem 3 valores discretos (§2.1) — um `enum` encaixa melhor;
-  a entidade não tem construtor, getters nem setters.
+- `AssistenteGeminiService.INSTRUCOES`: a primeira regra começa com um `0` solto
+  (`0        - Use apenas os dados...`), que vai junto no prompt.
+- Front desatualizado em relação ao back: `SeedButton` avisa que rodar o seed duplica os dados
+  (o back é idempotente); `AvaliacaoBotoes` diz que o endpoint de avaliação não existe
+  (`POST /sessao` já existe); comentário em `features/topicos/api.ts` fala em NPE no ranking.
 
 Ainda não implementado:
-- Service + endpoint de avaliação pós-sessão (registrar `Sessao`, aplicar a escada §2.3,
-  atualizar `dificuldade` via EMA e `ultimaVezVisto`).
+- Escada de `nivel` e atualização de `ultimaVezVisto` ao registrar sessão (§2.3, §4.9).
+- `DELETE` em todas as entidades.
 - Alocação diária por horas livres (§4.7).
-- Testes: só existe `contextLoads`. A spec pede no mínimo o teste de ordenação por
-  dificuldade (dois tópicos iguais, `d = 0.9` vs `d = 0.1` → o difícil com score maior).
-- Banco persistente, validação (`@Valid`) nos endpoints, tratamento de erros.
+- Testes do score: a spec pede no mínimo o teste de ordenação por dificuldade (dois tópicos
+  iguais, `d = 0.9` vs `d = 0.1` → o difícil com score maior). Também não há testes de
+  `RankingService` nem dos controllers.
+- Validação (`@Valid`) nos endpoints e tratamento de erros centralizado.
+- Front: edição de matéria/tópico, avaliação pós-sessão ligada ao `POST /sessao`, `/sessao` no proxy.
 
 Em aberto na spec (não decidir sozinho — perguntar ao usuário): trava por tópico (§6.1),
 cobertura antes da prova, comportamento de `h` pós-prova, arquivamento de tópicos/matérias (§6.3).
