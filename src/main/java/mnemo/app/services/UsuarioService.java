@@ -4,6 +4,8 @@ import mnemo.app.entities.Usuario;
 import mnemo.app.repository.UsuarioRepository;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 @Service
 public class UsuarioService {
     private final UsuarioRepository repository;
@@ -14,4 +16,7 @@ public class UsuarioService {
         return repository.save(usuario);
     }
 
+    public List<Usuario> listAllUsers() {
+        return repository.findAll();
+    }
 }

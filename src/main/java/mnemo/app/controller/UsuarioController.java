@@ -2,10 +2,9 @@ package mnemo.app.controller;
 
 import mnemo.app.entities.Usuario;
 import mnemo.app.services.UsuarioService;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/auth")
@@ -19,5 +18,8 @@ public class UsuarioController {
         return service.register(usuario);
     }
 
-
+    @GetMapping("/list")
+    public List<Usuario> list() {
+        return service.listAllUsers();
+    }
 }
