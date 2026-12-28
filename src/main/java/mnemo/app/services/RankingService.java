@@ -1,6 +1,5 @@
 package mnemo.app.services;
 
-import mnemo.app.dto.TopicoPontuado;
 import mnemo.app.entities.Topico;
 import mnemo.app.repository.TopicoRepository;
 import org.springframework.stereotype.Service;
@@ -12,6 +11,8 @@ import java.util.List;
 @Service
 public class RankingService {
     private final TopicoRepository topicoRepository;
+
+    public record TopicoPontuado(Topico topico, double score) {}
 
     public RankingService(TopicoRepository topicoRepository) {
         this.topicoRepository = topicoRepository;

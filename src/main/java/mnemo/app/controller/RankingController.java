@@ -1,8 +1,7 @@
 package mnemo.app.controller;
 
-
-import mnemo.app.dto.TopicoPontuado;
 import mnemo.app.services.RankingService;
+import mnemo.app.services.RankingService.TopicoPontuado;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
