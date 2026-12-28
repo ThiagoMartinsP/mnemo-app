@@ -24,6 +24,9 @@ public class Materia {
     @OneToMany(mappedBy="materia")
     private List<Topico> topicos;
 
+    @ManyToOne
+    private Usuario usuario;
+
     public Materia() {}
 
     public Materia(String nome, LocalDate dataProva) {
