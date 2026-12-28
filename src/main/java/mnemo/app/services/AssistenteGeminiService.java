@@ -53,11 +53,16 @@ public class AssistenteGeminiService {
     private final String modelo;
 
     public AssistenteGeminiService(RankingService rankingService,
-                                   @Value("${gemini.api-key}") String chave,
                                    @Value("${gemini.model}") String modelo) {
         this.rankingService = rankingService;
         this.modelo = modelo;
-        this.geminiClient = Client.builder().apiKey(chave).build();
+
+        String chave = System.getenv("GOOGLE_API_KEY");
+        if (chave == null || chave.isBlank()) {
+            this.geminiClient = null;
+        } else {
+            this.geminiClient = Client.builder().apiKey(chave).build();
+        }
     }
 
     public String gerarPlano(LocalDate data) {
