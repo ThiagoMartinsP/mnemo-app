@@ -1,5 +1,7 @@
 package mnemo.app.controller;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import mnemo.app.dto.MateriaRequest;
 import mnemo.app.dto.MateriaResponse;
 import mnemo.app.services.MateriaService;
@@ -20,7 +22,7 @@ public class MateriaController {
     }
 
     @PostMapping
-    public MateriaResponse create(@RequestBody MateriaRequest materia) {
+    public MateriaResponse create(@Valid @RequestBody MateriaRequest materia) {
         return service.criar(materia);
     }
 
@@ -30,13 +32,13 @@ public class MateriaController {
     }
 
     @GetMapping("/{id}")
-    public MateriaResponse getById(@PathVariable Long id) {
+    public MateriaResponse getById(@PathVariable @Positive Long id) {
         return service.buscarPorId(id);
     }
 
     @PutMapping("/{id}")
-    public MateriaResponse update(@RequestBody MateriaRequest materia,
-                          @PathVariable Long id) {
+    public MateriaResponse update(@Valid @RequestBody MateriaRequest materia,
+                          @PathVariable @Positive Long id) {
         try {
             return service.editar(materia, id);
 

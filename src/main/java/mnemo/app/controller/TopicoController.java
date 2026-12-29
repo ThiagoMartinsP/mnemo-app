@@ -1,5 +1,7 @@
 package mnemo.app.controller;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import mnemo.app.dto.TopicoRequest;
 import mnemo.app.dto.TopicoResponse;
 import mnemo.app.services.TopicoService;
@@ -19,7 +21,7 @@ public class TopicoController {
     }
 
     @PostMapping
-    public TopicoResponse create(@RequestBody TopicoRequest topico) {
+    public TopicoResponse create(@Valid @RequestBody TopicoRequest topico) {
         return service.criar(topico);
     }
 
@@ -29,13 +31,13 @@ public class TopicoController {
     }
 
     @GetMapping("/{id}")
-    public TopicoResponse getById(@PathVariable Long id) {
+    public TopicoResponse getById(@PathVariable @Positive Long id) {
         return service.buscarPorId(id);
     }
 
     @PutMapping("/{id}")
-    public TopicoResponse update(@RequestBody TopicoRequest req,
-                         @PathVariable Long id) {
+    public TopicoResponse update(@Valid @RequestBody TopicoRequest req,
+                         @PathVariable @Positive Long id) {
         try {
             return service.editar(req, id);
         } catch (Exception e) {

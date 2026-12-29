@@ -1,8 +1,7 @@
 package mnemo.app.dto;
 
-import mnemo.app.entities.Materia;
-import mnemo.app.entities.Topico;
+import jakarta.validation.constraints.*;
 
-public record TopicoRequest(String nome,
-                            Long materiaId) {
+public record TopicoRequest(@NotBlank String nome,
+                            @NotNull Long materiaId) {
 }

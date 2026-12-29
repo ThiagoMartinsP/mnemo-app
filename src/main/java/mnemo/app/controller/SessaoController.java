@@ -1,5 +1,7 @@
 package mnemo.app.controller;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import mnemo.app.dto.SessaoRequest;
 import mnemo.app.dto.SessaoResponse;
 import mnemo.app.entities.Sessao;
@@ -22,17 +24,17 @@ public class SessaoController {
     }
 
     @PostMapping
-    public SessaoResponse create(@RequestBody SessaoRequest req) { return service.criar(req); }
+    public SessaoResponse create(@Valid @RequestBody SessaoRequest req) { return service.criar(req); }
 
     @GetMapping
     public List<SessaoResponse> getAll() { return service.buscarTodos(); }
 
     @GetMapping("/{id}")
-    public SessaoResponse getById(@PathVariable Long id) { return service.buscarPorId(id); }
+    public SessaoResponse getById(@PathVariable @Positive Long id) { return service.buscarPorId(id); }
 
     @PutMapping("/{id}")
-    public SessaoResponse update(@RequestBody SessaoRequest req,
-                         @PathVariable Long id) {
+    public SessaoResponse update(@Valid @RequestBody SessaoRequest req,
+                         @PathVariable @Positive Long id) {
         try {
            return service.editar(req, id);
 
