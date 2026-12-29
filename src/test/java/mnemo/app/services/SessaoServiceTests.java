@@ -1,5 +1,7 @@
 package mnemo.app.services;
 
+import mnemo.app.dto.SessaoRequest;
+import mnemo.app.dto.SessaoResponse;
 import mnemo.app.entities.Materia;
 import mnemo.app.entities.Sessao;
 import mnemo.app.entities.Topico;
@@ -7,6 +9,7 @@ import mnemo.app.repository.SessaoRepository;
 import mnemo.app.repository.TopicoRepository;
 import org.junit.jupiter.api.*;
 
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 import java.time.LocalDate;
@@ -48,16 +51,20 @@ public class SessaoServiceTests {
 
 
         double avaliacao = 0.8;
-        Sessao sessao = service.criar(LocalDate.of(2026, 6, 18),
-                      avaliacao,
-                      LocalTime.of(0,40),
-                      topicoId);
+
+        SessaoResponse sessao = service.criar(new SessaoRequest(LocalDate.of(2026, 6, 18),
+                avaliacao,
+                LocalTime.of(0,40),
+                topicoId));
 
         // topico.setDificuldade(CalculadoraDeDificuldade.novaDificuldade(topico.getDificuldade(), avaliacao));
         assertEquals(CalculadoraDeDificuldade.novaDificuldade(dificuldadeInicial, avaliacao),
                 topico.getDificuldade());
 
         // Sessao sessao = new Sessao(dia, avaliacao, duracao, topico);
-        assertSame(topico, sessao.getTopico());
+        ArgumentCaptor<Sessao> captor = ArgumentCaptor.forClass(Sessao.class);
+        Mockito.verify(sessaoRepository).save(captor.capture());
+
+        assertSame(topico, captor.getValue().getTopico());
     }
 }

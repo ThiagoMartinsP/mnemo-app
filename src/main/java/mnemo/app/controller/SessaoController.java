@@ -1,5 +1,7 @@
 package mnemo.app.controller;
 
+import mnemo.app.dto.SessaoRequest;
+import mnemo.app.dto.SessaoResponse;
 import mnemo.app.entities.Sessao;
 import mnemo.app.services.SessaoService;
 import org.springframework.data.repository.core.RepositoryCreationException;
@@ -20,32 +22,19 @@ public class SessaoController {
     }
 
     @PostMapping
-    public Sessao create(@RequestBody Sessao sessao) {
-        try {
-            return service.criar(sessao.getDia(),
-                    sessao.getAvaliacao(),
-                    sessao.getDuracao(),
-                    sessao.getTopico().getId());
-        } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    e.getMessage());
-
-        } catch (NoSuchElementException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
-                    e.getMessage());
-        }
-    }
+    public SessaoResponse create(@RequestBody SessaoRequest req) { return service.criar(req); }
 
     @GetMapping
-    public List<Sessao> getAll() {
-        return service.listarTodas();
-    }
+    public List<SessaoResponse> getAll() { return service.buscarTodos(); }
+
+    @GetMapping("/{id}")
+    public SessaoResponse getById(@PathVariable Long id) { return service.buscarPorId(id); }
 
     @PutMapping("/{id}")
-    public Sessao editar(@RequestBody Sessao sessao,
+    public SessaoResponse update(@RequestBody SessaoRequest req,
                          @PathVariable Long id) {
         try {
-           return service.editar(sessao, id);
+           return service.editar(req, id);
 
         } catch (NoSuchElementException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,

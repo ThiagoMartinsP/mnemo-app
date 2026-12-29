@@ -1,6 +1,8 @@
 package mnemo.app.services;
 
 import jakarta.transaction.Transactional;
+import mnemo.app.dto.SessaoRequest;
+import mnemo.app.dto.SessaoResponse;
 import mnemo.app.entities.Sessao;
 import mnemo.app.entities.Topico;
 import mnemo.app.repository.SessaoRepository;
@@ -24,51 +26,51 @@ public class SessaoService {
         this.topicoRepository = topicoRepository;
     }
 
-    public Optional<Sessao> buscarPorId(Long id) { return sessaoRepository.findById(id); }
+    private Sessao buscarSessao(Long id) {
+        return sessaoRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Não existe sessão com id " + id));
+    }
 
-    public List<Sessao> listarTodas() {
-        return sessaoRepository.findAll();
+    private Topico buscarTopico(Long id) {
+        return topicoRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Não existe tópico com id " + id));
     }
 
     @Transactional
-    public Sessao criar(LocalDate dia,
-                        double avaliacao,
-                        LocalTime duracao,
-                        Long topicoId) {
-        Optional<Topico> t = topicoRepository.findById(topicoId);
+    public SessaoResponse criar(SessaoRequest req) {
+        Topico t = this.buscarTopico(req.topicoId());
 
-        if (t.isPresent()) {
-            Topico topico = t.get();
-            topico.setDificuldade(CalculadoraDeDificuldade.novaDificuldade(topico.getDificuldade(), avaliacao));
-            Sessao sessao = new Sessao(dia, avaliacao, duracao, topico);
+        t.setDificuldade(CalculadoraDeDificuldade.novaDificuldade(t.getDificuldade(), req.avaliacao()));
 
-            return sessaoRepository.save(sessao);
-        }
+        Sessao sessao = sessaoRepository.save(new Sessao(req.dia(), req.avaliacao(), req.duracao(), t));
 
-        throw new NoSuchElementException("Tópico com id " + topicoId + " não existente.");
+        return SessaoResponse.from(sessao);
+    }
+
+    public SessaoResponse buscarPorId(Long id) {
+        Sessao s = this.buscarSessao(id);
+
+        return SessaoResponse.from(s);
+    }
+
+    public List<SessaoResponse> buscarTodos() {
+        return sessaoRepository.findAll()
+                .stream()
+                .map(SessaoResponse::from)
+                .toList();
     }
 
     @Transactional
-    public Sessao editar(Sessao sessao, Long id) {
+    public SessaoResponse editar(SessaoRequest req, Long id) {
+        Sessao sessao = this.buscarSessao(id);
+        Topico topico = this.buscarTopico(req.topicoId());
 
-        Optional<Sessao> s = this.buscarPorId(id);
-        if (s.isPresent()) {
-            Sessao sessaoBuscada = s.get();
+        sessao.setDia(req.dia());
+        sessao.setAvaliacao(req.avaliacao());
+        sessao.setDuracao(req.duracao());
+        sessao.setTopico(topico);
 
-            if (topicoRepository.findById(sessao.getTopico().getId()).isEmpty()) {
-                throw new IllegalArgumentException("Não existe tópico com id "
-                            + sessao.getTopico().getId());
-            }
-
-            sessaoBuscada.setTopico(sessao.getTopico());
-            sessaoBuscada.setAvaliacao(sessao.getAvaliacao());
-            sessaoBuscada.setDia(sessao.getDia());
-            sessaoBuscada.setDuracao(sessao.getDuracao());
-
-            return sessaoRepository.save(sessaoBuscada);
-        }
-
-        throw new NoSuchElementException("Não existe sessão com id " + id);
+        return SessaoResponse.from(sessao);
     }
 }
 
