@@ -5,8 +5,8 @@ import com.google.genai.types.Content;
 import com.google.genai.types.GenerateContentConfig;
 import com.google.genai.types.GenerateContentResponse;
 import com.google.genai.types.Part;
-import mnemo.app.entities.Materia;
-import mnemo.app.entities.Topico;
+import mnemo.app.dto.MateriaResponse;
+import mnemo.app.dto.TopicoResponse;
 import mnemo.app.services.RankingService.TopicoPontuado;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -79,24 +79,24 @@ public class AssistenteGeminiService {
 
         for (int i = 0; i < top.size(); i++) {
             TopicoPontuado tp = top.get(i);
-            Topico topico = tp.topico();
-            Materia materia = topico.getMateria();
+            TopicoResponse topico = tp.topico();
+            MateriaResponse materia = topico.materia();
 
-            long diasDesdeVisto = ChronoUnit.DAYS.between(topico.getUltimaVezVisto(), data);
+            long diasDesdeVisto = ChronoUnit.DAYS.between(topico.ultimaVezVisto(), data);
 
-            String prova = (materia.getDataProva() == null)
+            String prova = (materia.dataProva() == null)
                     ? "sem prova"
-                    : "prova em " + ChronoUnit.DAYS.between(data, materia.getDataProva()) + " dias";
+                    : "prova em " + ChronoUnit.DAYS.between(data, materia.dataProva()) + " dias";
 
             dados.append(String.format(
                     "#%d %s | matéria: %s | %s | visto há %d dias | nível %d | dificuldade %.2f | score %.2f%n",
                     i + 1,
-                    topico.getNome(),
-                    materia.getNome(),
+                    topico.nome(),
+                    materia.nome(),
                     prova,
                     diasDesdeVisto,
-                    topico.getNivel(),
-                    topico.getDificuldade(),
+                    topico.nivel(),
+                    topico.dificuldade(),
                     tp.score()));
         }
 

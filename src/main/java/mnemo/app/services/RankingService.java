@@ -1,6 +1,6 @@
 package mnemo.app.services;
 
-import mnemo.app.entities.Topico;
+import mnemo.app.dto.TopicoResponse;
 import mnemo.app.repository.TopicoRepository;
 import org.springframework.stereotype.Service;
 
@@ -12,20 +12,16 @@ import java.util.List;
 public class RankingService {
     private final TopicoRepository topicoRepository;
 
-    public record TopicoPontuado(Topico topico, double score) {}
+    public record TopicoPontuado(TopicoResponse topico, double score) {}
 
     public RankingService(TopicoRepository topicoRepository) {
         this.topicoRepository = topicoRepository;
     }
 
     public List<TopicoPontuado> rankingAt(LocalDate data) {
-        List<TopicoPontuado> rank;
-
-        rank = topicoRepository.findAll().stream()
-                .map(t -> new TopicoPontuado(t, CalculadoraDeScore.calculate(t, data)))
+        return topicoRepository.findAll().stream()
+                .map(t -> new TopicoPontuado(TopicoResponse.from(t), CalculadoraDeScore.calculate(t, data)))
                 .sorted(Comparator.comparingDouble(TopicoPontuado::score).reversed())
                 .toList();
-
-        return rank;
     }
 }
