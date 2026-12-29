@@ -1,6 +1,7 @@
 package mnemo.app.controller;
 
-import mnemo.app.entities.Materia;
+import mnemo.app.dto.MateriaRequest;
+import mnemo.app.dto.MateriaResponse;
 import mnemo.app.services.MateriaService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -19,17 +20,22 @@ public class MateriaController {
     }
 
     @PostMapping
-    public Materia create(@RequestBody Materia materia) {
+    public MateriaResponse create(@RequestBody MateriaRequest materia) {
         return service.criar(materia);
     }
 
     @GetMapping
-    public List<Materia> getAll() {
-        return service.listar();
+    public List<MateriaResponse> getAll() {
+        return service.buscarTodos();
+    }
+
+    @GetMapping("/{id}")
+    public MateriaResponse getById(@PathVariable Long id) {
+        return service.buscarPorId(id);
     }
 
     @PutMapping("/{id}")
-    public Materia update(@RequestBody Materia materia,
+    public MateriaResponse update(@RequestBody MateriaRequest materia,
                           @PathVariable Long id) {
         try {
             return service.editar(materia, id);
@@ -37,7 +43,6 @@ public class MateriaController {
         } catch (NoSuchElementException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
                     e.getMessage());
-
         }
     }
 }
