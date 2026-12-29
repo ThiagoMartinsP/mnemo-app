@@ -1,6 +1,9 @@
 package mnemo.app.services;
 
 import jakarta.transaction.Transactional;
+import mnemo.app.dto.TopicoRequest;
+import mnemo.app.dto.TopicoResponse;
+import mnemo.app.entities.Materia;
 import mnemo.app.entities.Topico;
 import mnemo.app.repository.MateriaRepository;
 import mnemo.app.repository.TopicoRepository;
@@ -8,7 +11,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Optional;
 
 @Service
 public class TopicoService {
@@ -21,32 +23,48 @@ public class TopicoService {
         this.materiaRepository = materiaRepository;
     }
 
+    private Topico buscarTopico(Long id) {
+        return topicoRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Não existe tópico id " + id));
+    }
+
+    private Materia buscarMateria(Long id) {
+        return materiaRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Não existe matéria id " + id));
+    }
+
     @Transactional
-    public Topico criar(Topico topico) { return topicoRepository.save(topico); }
+    public TopicoResponse criar(TopicoRequest req) {
+        Materia materia = this.buscarMateria(req.materiaId());
 
-    public List<Topico> listar() { return topicoRepository.findAll(); }
+        Topico topico = topicoRepository.save(new Topico(req.nome(), 0, 0.5, materia));
 
-    public Optional<Topico> buscarPorId(Long id) { return topicoRepository.findById(id); }
+        return TopicoResponse.from(topico);
+    }
+
+    public List<TopicoResponse> buscarTodos() {
+        List<Topico> topicos = topicoRepository.findAll();
+
+        return topicos.stream()
+                .map(TopicoResponse::from)
+                .toList();
+    }
+
+    public TopicoResponse buscarPorId(Long id) {
+        Topico t = this.buscarTopico(id);
+
+        return TopicoResponse.from(t);
+    }
 
     @Transactional
-    public Topico editar(Topico topico, Long id) {
-        Optional<Topico> topicoBuscado = this.buscarPorId(id);
-        if (topicoBuscado.isPresent()) {
-            Topico t = topicoBuscado.get();
+    public TopicoResponse editar(TopicoRequest req, Long id) {
+        Topico t = this.buscarTopico(id);
 
-            if (materiaRepository.findById(topico.getMateria().getId()).isEmpty()) {
-                throw new IllegalArgumentException("A matéria de id "
-                                + topico.getMateria().getId() + " não existe.");
-            }
+        Materia m = this.buscarMateria(req.materiaId());
 
-            t.setNome(topico.getNome());
-            t.setMateria(topico.getMateria());
-            t.setDificuldade(topico.getDificuldade());
-            t.setUltimaVezVisto(topico.getUltimaVezVisto());
+        t.setNome(req.nome());
+        t.setMateria(m);
 
-            return topicoRepository.save(t);
-        }
-
-        throw new NoSuchElementException("Não existe tópico com id " + id);
+        return TopicoResponse.from(t);
     }
 }

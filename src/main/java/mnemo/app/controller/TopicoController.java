@@ -1,13 +1,13 @@
 package mnemo.app.controller;
 
-import mnemo.app.entities.Topico;
+import mnemo.app.dto.TopicoRequest;
+import mnemo.app.dto.TopicoResponse;
 import mnemo.app.services.TopicoService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 
 @RestController
 @RequestMapping("/topico")
@@ -19,29 +19,28 @@ public class TopicoController {
     }
 
     @PostMapping
-    public Topico create(@RequestBody Topico topico) {
+    public TopicoResponse create(@RequestBody TopicoRequest topico) {
         return service.criar(topico);
     }
 
     @GetMapping
-    public List<Topico> getAll() {
-        return service.listar();
+    public List<TopicoResponse> getAll() {
+        return service.buscarTodos();
+    }
+
+    @GetMapping("/{id}")
+    public TopicoResponse getById(@PathVariable Long id) {
+        return service.buscarPorId(id);
     }
 
     @PutMapping("/{id}")
-    public Topico update(@RequestBody Topico topico,
+    public TopicoResponse update(@RequestBody TopicoRequest req,
                          @PathVariable Long id) {
         try {
-            return service.editar(topico, id);
-
-        } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    e.getMessage());
-
-        } catch (NoSuchElementException e) {
+            return service.editar(req, id);
+        } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
                     e.getMessage());
-
         }
     }
 }
